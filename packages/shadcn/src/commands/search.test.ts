@@ -326,6 +326,56 @@ describe("search command", () => {
     log.mockRestore()
     exit.mockRestore()
   })
+
+  it.each([
+    ["--limit", "2items", "limit"],
+    ["--offset", "1.5", "offset"],
+    ["--offset", "-1", "offset"],
+    ["--limit", "9007199254740992", "limit"],
+  ])("rejects %s %s before searching", async (flag, value, field) => {
+    const exit = mockProcessExit()
+
+    try {
+      await expect(
+        search.parseAsync(
+          ["@shadcn", flag, value, "--cwd", "/tmp/test-project"],
+          {
+            from: "user",
+          }
+        )
+      ).rejects.toMatchObject({
+        issues: [expect.objectContaining({ path: [field] })],
+      })
+      expect(searchRegistries).not.toHaveBeenCalled()
+    } finally {
+      search.setOptionValue("limit", "100")
+      search.setOptionValue("offset", "0")
+      exit.mockRestore()
+    }
+  })
+
+  it("forwards integer pagination values to registry search", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {})
+    const exit = mockProcessExit()
+
+    try {
+      await expect(
+        search.parseAsync(["@shadcn", "--limit", "2", "--offset", "1"], {
+          from: "user",
+        })
+      ).rejects.toThrow("process.exit:0")
+
+      expect(searchRegistries).toHaveBeenCalledWith(
+        ["@shadcn"],
+        expect.objectContaining({ limit: 2, offset: 1 })
+      )
+    } finally {
+      search.setOptionValue("limit", "100")
+      search.setOptionValue("offset", "0")
+      log.mockRestore()
+      exit.mockRestore()
+    }
+  })
 })
 
 function mockProcessExit() {
